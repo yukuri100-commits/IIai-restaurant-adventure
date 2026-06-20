@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#6757d9">
+  <title>AI Restaurant Adventure</title>
+  <style>
+    :root {
+      --ink: #25304f;
+      --paper: #fffaf0;
+      --purple: #6757d9;
+      --purple-dark: #403497;
+      --yellow: #ffd45c;
+      --green: #47bd79;
+      --red: #ee6a69;
+      --blue: #56bce7;
+      --shadow: 0 9px 0 rgba(44, 48, 92, .18), 0 16px 28px rgba(37, 48, 79, .18);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { width: 100%; min-height: 100%; margin: 0; }
+    body {
+      overflow: hidden;
+      color: var(--ink);
+      background: #8edcf2;
+      font-family: "Trebuchet MS", "Arial Rounded MT Bold", Arial, sans-serif;
+    }
+    button, input { font: inherit; }
+    button { color: inherit; }
+    button:focus-visible, input:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
+
+    .app {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      min-height: 560px;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 15% 15%, rgba(255,255,255,.65) 0 5%, transparent 5.3%),
+        radial-gradient(circle at 86% 12%, rgba(255,255,255,.5) 0 7%, transparent 7.3%),
+        linear-gradient(#87dbf5 0 68%, #94d975 68% 100%);
+    }
+    .app::after {
+      content: "";
+      position: absolute; inset: auto 0 0; height: 16%; z-index: 0;
+      background: repeating-linear-gradient(90deg, rgba(255,255,255,.13) 0 60px, transparent 60px 120px);
+      pointer-events: none;
+    }
+
+    .screen { position: absolute; inset: 0; z-index: 1; display: none; }
+    .screen.active { display: flex; animation: screenIn .45s ease both; }
+    @keyframes screenIn { from { opacity: 0; transform: scale(.985); } }
+
+    /* Shared chunky game buttons */
+    .game-btn {
+      border: 3px solid var(--ink); border-radius: 18px; padding: .72rem 1.15rem;
+      background: var(--yellow); box-shadow: 0 5px 0 var(--ink);
+      font-weight: 900; cursor: pointer; transition: transform .12s, box-shadow .12s;
+    }
+    .game-btn:hover { transform: translateY(-2px); box-shadow: 0 7px 0 var(--ink); }
+    .game-btn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
+    .game-btn.secondary { background: #fff; }
+    .game-btn.purple { color: #fff; background: var(--purple); }
+
+    /* Welcome screen */
+    #welcome { align-items: center; justify-content: center; padding: 3vw; }
+    .welcome-card {
+      position: relative; width: min(1000px, 94vw); padding: clamp(24px, 4vw, 52px);
+      text-align: center; background: rgba(255,250,240,.95); border: 5px solid var(--ink);
+      border-radius: 38px; box-shadow: var(--shadow);
+    }
+    .title-kicker { color: var(--purple); font-size: clamp(1rem, 2vw, 1.35rem); font-weight: 900; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: .18em 0 .08em; font-size: clamp(2.5rem, 7vw, 6.1rem); line-height: .92; color: var(--purple-dark); text-shadow: 4px 4px 0 #d8d2ff; }
+    .welcome-card p { margin: 1rem auto 1.4rem; max-width: 680px; font-size: clamp(1rem, 2vw, 1.35rem); line-height: 1.45; }
+    .start-btn { padding: 1rem 2rem; font-size: clamp(1.15rem, 2.2vw, 1.6rem); animation: pulse 1.8s infinite; }
+    @keyframes pulse { 50% { transform: translateY(-5px) scale(1.025); } }
+    .welcome-food { position: absolute; font-size: clamp(2.2rem, 6vw, 5rem); filter: drop-shadow(0 6px 0 rgba(37,48,79,.15)); animation: float 2.5s ease-in-out infinite; }
+    .wf1 { left: -2vw; top: -2vw; } .wf2 { right: -2vw; top: 7%; animation-delay: -.8s; } .wf3 { right: 5%; bottom: -3vw; animation-delay: -1.5s; }
+    @keyframes float { 50% { transform: translateY(-12px) rotate(4deg); } }
+
+    /* Top HUD */
+    .hud {
+      position: absolute; left: 2vw; right: 2vw; top: 2vh; z-index: 10;
+      display: flex; align-items: center; gap: 1rem; min-height: 66px; padding: .55rem .8rem;
+      background: rgba(255,250,240,.96); border: 3px solid var(--ink); border-radius: 22px; box-shadow: 0 5px 0 rgba(37,48,79,.2);
+    }
+    .brand { display: flex; align-items: center; gap: .55rem; min-width: max-content; font-weight: 900; color: var(--purple-dark); }
+    .brand-icon { font-size: 1.8rem; }
+    .progress-wrap { flex: 1; }
+    .progress-label { display: flex; justify-content: space-between; margin-bottom: .25rem; font-size: .82rem; font-weight: 900; }
+    .progress-track { height: 18px; overflow: hidden; background: #d9dcec; border: 2px solid var(--ink); border-radius: 999px; }
+    .progress-fill { width: 0; height: 100%; background: linear-gradient(90deg, var(--green), #86e98c); transition: width .6s cubic-bezier(.2,.8,.2,1); }
+    .hud-badges { display: flex; gap: .3rem; }
+    .mini-badge { display: grid; place-items: center; width: 36px; height: 36px; background: #e3e4ec; border: 2px solid var(--ink); border-radius: 50%; filter: grayscale(1); opacity: .5; }
+    .mini-badge.earned { background: var(--yellow); filter: none; opacity: 1; animation: badgePop .5s ease; }
+    @keyframes badgePop { 50% { transform: scale(1.4) rotate(10deg); } }
+    .restart-small { padding: .45rem .7rem; background: #fff; border: 2px solid var(--ink); border-radius: 12px; font-weight: 900; cursor: pointer; }
+
+    /* Mission map */
+    #map { flex-direction: column; align-items: center; padding: 12vh 3vw 3vh; }
+    .map-heading { margin: 0 0 .25rem; font-size: clamp(1.8rem, 4vw, 3.2rem); color: var(--purple-dark); text-shadow: 2px 2px #fff; }
+    .map-subtitle { margin: 0 0 2vh; padding: .35rem .8rem; background: rgba(255,255,255,.8); border-radius: 999px; font-weight: 800; }
+    .level-path { display: grid; grid-template-columns: repeat(5, minmax(130px, 1fr)); align-items: center; width: min(1200px, 96vw); gap: 1vw; flex: 1; }
+    .level-card {
+      position: relative; min-height: 230px; padding: 1rem .65rem; background: var(--paper);
+      border: 4px solid var(--ink); border-radius: 28px; box-shadow: var(--shadow); text-align: center;
+      cursor: pointer; transition: transform .2s; overflow: hidden;
+    }
+    .level-card:nth-child(even) { transform: translateY(30px); }
+    .level-card:not(.locked):hover { transform: translateY(-8px) rotate(-1deg); }
+    .level-card:nth-child(even):not(.locked):hover { transform: translateY(22px) rotate(1deg); }
+    .level-number { position: absolute; left: 10px; top: 10px; width: 32px; height: 32px; display: grid; place-items: center; color: #fff; background: var(--purple); border: 2px solid var(--ink); border-radius: 50%; font-weight: 900; }
+    .level-emoji { display: block; margin: 1.5rem auto .4rem; font-size: clamp(3rem, 6vw, 5rem); filter: drop-shadow(0 6px 0 rgba(37,48,79,.12)); }
+    .level-card h3 { margin: .3rem 0; font-size: clamp(1rem, 1.6vw, 1.25rem); }
+    .level-card p { margin: .3rem 0; color: #59617a; font-size: .85rem; font-weight: 800; }
+    .level-status { display: inline-block; margin-top: .55rem; padding: .3rem .65rem; border: 2px solid var(--ink); border-radius: 999px; background: #b9f2c9; font-size: .78rem; font-weight: 900; }
+    .level-card.locked { cursor: not-allowed; filter: grayscale(.7); opacity: .72; }
+    .level-card.locked::after { content: "🔒"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 3rem; background: rgba(63,65,88,.28); }
+    .level-card.completed .level-status { background: var(--yellow); }
+
+    /* Restaurant game scene */
+    #game { flex-direction: column; padding: 11vh 2vw 2vh; }
+    .restaurant-sign { position: absolute; top: 10.5vh; left: 50%; z-index: 2; transform: translateX(-50%); padding: .35rem 1.3rem; color: #fff; background: var(--purple); border: 3px solid var(--ink); border-radius: 0 0 18px 18px; font-size: clamp(1rem, 2vw, 1.4rem); font-weight: 900; }
+    .scene { position: relative; display: grid; grid-template-columns: 27% 1fr 28%; gap: 1.2vw; height: 55%; padding-top: 2.5rem; }
+    .clerk-panel { display: flex; flex-direction: column; align-items: center; justify-content: end; }
+    .clerk {
+      position: relative; display: grid; place-items: center; width: min(21vw, 210px); aspect-ratio: 1;
+      background: #ffe0b1; border: 5px solid var(--ink); border-radius: 50% 50% 43% 43%;
+      font-size: clamp(5rem, 12vw, 9rem); box-shadow: var(--shadow); animation: clerkBob 2.4s ease-in-out infinite;
+    }
+    .clerk::after { content: ""; position: absolute; width: 115%; height: 38%; bottom: -28%; z-index: -1; background: var(--purple); border: 5px solid var(--ink); border-radius: 50% 50% 20% 20%; }
+    @keyframes clerkBob { 50% { transform: translateY(-7px); } }
+    .clerk-name { margin-top: 2.4rem; padding: .3rem .75rem; background: #fff; border: 2px solid var(--ink); border-radius: 999px; font-weight: 900; }
+    .menu-board { align-self: stretch; padding: 1rem; background: #fff5cf; border: 5px solid var(--ink); border-radius: 25px; box-shadow: var(--shadow); }
+    .menu-title { margin: 0 0 .6rem; text-align: center; color: var(--purple-dark); font-size: clamp(1.2rem, 2.3vw, 1.8rem); }
+    .menu-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .55rem; }
+    .menu-item { display: flex; align-items: center; gap: .45rem; min-width: 0; padding: .48rem; background: #fff; border: 2px solid var(--ink); border-radius: 14px; }
+    .menu-item .food-icon { flex: 0 0 auto; font-size: clamp(1.5rem, 3vw, 2.35rem); }
+    .food-name { overflow: hidden; font-size: clamp(.68rem, 1.2vw, .95rem); font-weight: 900; text-overflow: ellipsis; white-space: nowrap; }
+    .food-price { color: var(--red); font-size: clamp(.68rem, 1vw, .85rem); font-weight: 900; }
+    .mission-panel { align-self: center; padding: 1rem; background: rgba(255,255,255,.9); border: 4px solid var(--ink); border-radius: 22px; box-shadow: var(--shadow); }
+    .mission-panel h3 { margin: 0 0 .5rem; color: var(--purple-dark); }
+    .step-list { margin: 0; padding: 0; list-style: none; }
+    .step-list li { display: flex; align-items: center; gap: .5rem; margin: .38rem 0; color: #7c8294; font-size: clamp(.72rem, 1.1vw, .9rem); font-weight: 800; }
+    .step-list li::before { content: "○"; font-size: 1.1rem; }
+    .step-list li.done { color: var(--green); } .step-list li.done::before { content: "✓"; }
+    .step-list li.current { color: var(--ink); } .step-list li.current::before { content: "▶"; color: var(--purple); }
+
+    .dialogue-area { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 37%); gap: 1.2vw; height: 34%; min-height: 205px; margin-top: 1.2vh; }
+    .dialogue-box, .answer-panel { background: rgba(255,250,240,.98); border: 5px solid var(--ink); border-radius: 25px; box-shadow: var(--shadow); }
+    .dialogue-box { position: relative; padding: 1.45rem 1.4rem 1rem; }
+    .speaker-tag { position: absolute; left: 1.1rem; top: -1rem; padding: .28rem .85rem; color: #fff; background: var(--purple); border: 3px solid var(--ink); border-radius: 12px; font-weight: 900; }
+    .dialogue-text { margin: .45rem 0 0; font-size: clamp(1.05rem, 2vw, 1.5rem); line-height: 1.4; font-weight: 800; }
+    .dialogue-text::after { content: "▾"; margin-left: .3rem; color: var(--purple); animation: blink .8s steps(2) infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+    .answer-panel { display: flex; flex-direction: column; justify-content: center; padding: .7rem 1rem; }
+    .prompt-label { margin-bottom: .3rem; color: #656c82; font-size: .75rem; font-weight: 900; text-transform: uppercase; letter-spacing: .08em; }
+    .sentence-hint { margin-bottom: .5rem; color: var(--purple-dark); font-size: clamp(.85rem, 1.3vw, 1rem); font-weight: 900; }
+    .input-row { display: flex; gap: .5rem; }
+    #answerInput { flex: 1; min-width: 0; padding: .72rem .8rem; border: 3px solid var(--ink); border-radius: 13px; background: #fff; }
+    .speak-btn { display: grid; place-items: center; min-width: 52px; padding: .5rem; color: #fff; background: var(--red); border: 3px solid var(--ink); border-radius: 50%; box-shadow: 0 4px 0 var(--ink); cursor: pointer; font-size: 1.25rem; }
+    .speak-btn.listening { animation: listenPulse .8s infinite; background: var(--green); }
+    @keyframes listenPulse { 50% { box-shadow: 0 0 0 10px rgba(71,189,121,.22), 0 4px 0 var(--ink); } }
+    .check-btn { padding: .65rem .85rem; }
+    .feedback { min-height: 1.4em; margin-top: .5rem; font-size: .84rem; font-weight: 900; }
+    .feedback.good { color: #248f54; } .feedback.try { color: #c44a4a; }
+    .listening-note { display: none; margin-top: .25rem; color: #248f54; font-size: .78rem; font-weight: 900; }
+    .listening-note.show { display: block; }
+
+    /* Badges and final celebration */
+    .overlay { position: fixed; inset: 0; z-index: 30; display: none; place-items: center; padding: 2rem; background: rgba(38,39,73,.72); backdrop-filter: blur(5px); }
+    .overlay.show { display: grid; animation: fadeIn .3s ease; }
+    @keyframes fadeIn { from { opacity: 0; } }
+    .badge-card { width: min(560px, 92vw); padding: 2rem; text-align: center; background: var(--paper); border: 5px solid var(--ink); border-radius: 35px; box-shadow: var(--shadow); animation: rewardIn .55s cubic-bezier(.17,.89,.32,1.4); }
+    @keyframes rewardIn { from { transform: scale(.45) rotate(-8deg); } }
+    .big-badge { display: grid; place-items: center; width: 145px; height: 145px; margin: 0 auto .8rem; background: var(--yellow); border: 6px solid var(--ink); border-radius: 50%; box-shadow: 0 0 0 10px #fff3b6; font-size: 5rem; }
+    .badge-card h2 { margin: .4rem 0; color: var(--purple-dark); font-size: clamp(1.8rem, 5vw, 3rem); }
+    .badge-card p { line-height: 1.45; }
+    .stars { color: #f3b51b; font-size: 2rem; letter-spacing: .2rem; }
+    .confetti { position: fixed; z-index: 31; top: -10vh; width: 12px; height: 22px; animation: confettiFall 2.5s linear forwards; pointer-events: none; }
+    @keyframes confettiFall { to { transform: translateY(120vh) rotate(720deg); } }
+
+    #complete { align-items: center; justify-content: center; padding: 8vh 3vw 3vh; }
+    .complete-card { width: min(950px, 94vw); padding: 2rem; text-align: center; background: rgba(255,250,240,.96); border: 5px solid var(--ink); border-radius: 35px; box-shadow: var(--shadow); }
+    .complete-card h2 { margin: .2rem; color: var(--purple-dark); font-size: clamp(2rem, 6vw, 4.5rem); }
+    .complete-badges { display: flex; justify-content: center; flex-wrap: wrap; gap: 1rem; margin: 1.4rem 0; }
+    .final-badge { display: grid; place-items: center; width: clamp(70px, 10vw, 105px); aspect-ratio: 1; background: var(--yellow); border: 4px solid var(--ink); border-radius: 50%; font-size: clamp(2.2rem, 5vw, 4rem); box-shadow: 0 6px 0 rgba(37,48,79,.18); animation: float 2s ease-in-out infinite; }
+
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+    @media (max-width: 900px) {
+      .hud { left: 1vw; right: 1vw; top: 1vh; min-height: 56px; }
+      .brand span:last-child { display: none; }
+      #map { padding-top: 11vh; }
+      .level-path { grid-template-columns: repeat(5, 1fr); gap: .7vw; }
+      .level-card { min-height: 205px; padding-inline: .3rem; }
+      #game { padding: 10vh 1vw 1vh; }
+      .scene { grid-template-columns: 22% 1fr 25%; height: 54%; }
+      .clerk { width: 18vw; }
+      .menu-grid { gap: .3rem; }
+      .menu-item { padding: .3rem; }
+      .dialogue-area { height: 36%; }
+    }
+    @media (max-width: 720px), (orientation: portrait) {
+      body { overflow: auto; }
+      .app { min-height: 820px; height: 100dvh; overflow: auto; }
+      .hud { position: fixed; }
+      .hud-badges { display: none; }
+      #map { padding-top: 90px; min-height: 100%; }
+      .level-path { grid-template-columns: repeat(2, 1fr); align-items: stretch; overflow-y: auto; padding: 10px; }
+      .level-card, .level-card:nth-child(even) { min-height: 175px; transform: none; }
+      .level-emoji { margin-top: 1rem; }
+      #game { padding: 85px 10px 20px; height: auto; min-height: 100%; }
+      .restaurant-sign { top: 76px; }
+      .scene { grid-template-columns: 1fr; height: auto; padding-top: 35px; }
+      .clerk-panel { display: none; }
+      .menu-board { min-height: 260px; }
+      .mission-panel { display: none; }
+      .dialogue-area { grid-template-columns: 1fr; height: auto; min-height: 390px; }
+      .dialogue-box { min-height: 145px; }
+      .answer-panel { min-height: 190px; }
+    }
+    @media (max-height: 650px) and (orientation: landscape) {
+      .hud { min-height: 50px; top: 1vh; padding-block: .3rem; }
+      .mini-badge { width: 30px; height: 30px; }
+      #game { padding-top: 9.5vh; }
+      .restaurant-sign { top: 9vh; }
+      .scene { height: 53%; }
+      .dialogue-area { height: 37%; min-height: 175px; }
+      .dialogue-box { padding-top: 1rem; }
+      .answer-panel { padding-block: .35rem; }
+      .level-card { min-height: 185px; }
+      .level-emoji { margin-top: 1rem; font-size: 3.4rem; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app" aria-live="polite">
+    <section id="welcome" class="screen active" aria-labelledby="gameTitle">
+      <div class="welcome-card">
+        <span class="welcome-food wf1" aria-hidden="true">🍔</span>
+        <span class="welcome-food wf2" aria-hidden="true">🧋</span>
+        <span class="welcome-food wf3" aria-hidden="true">🥗</span>
+        <div class="title-kicker">Grade 6 English Quest</div>
+        <h1 id="gameTitle">AI Restaurant<br>Adventure</h1>
+        <p>Speak English, order delicious food, and complete five restaurant missions to become a <strong>Food Ordering Master!</strong></p>
+        <button class="game-btn purple start-btn" id="startBtn">Start Adventure ▶</button>
+      </div>
+    </section>
+
+    <header class="hud" id="hud" hidden>
+      <div class="brand"><span class="brand-icon">🍽️</span><span>Restaurant Adventure</span></div>
+      <div class="progress-wrap">
+        <div class="progress-label"><span>MASTER PROGRESS</span><span id="progressText">0 / 5</span></div>
+        <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      </div>
+      <div class="hud-badges" id="hudBadges" aria-label="Collected badges"></div>
+      <button class="restart-small" id="restartBtn" title="Restart game">↻ Restart</button>
+    </header>
+
+    <section id="map" class="screen" aria-labelledby="mapTitle">
+      <h2 class="map-heading" id="mapTitle">Choose Your Mission</h2>
+      <p class="map-subtitle">Complete each restaurant to unlock the next!</p>
+      <div class="level-path" id="levelPath"></div>
+    </section>
+
+    <section id="game" class="screen" aria-label="Restaurant mission">
+      <div class="restaurant-sign" id="restaurantSign">Happy Burger</div>
+      <div class="scene">
+        <div class="clerk-panel">
+          <div class="clerk" id="clerkEmoji" aria-label="Restaurant clerk">🧑‍🍳</div>
+          <div class="clerk-name" id="clerkName">Clerk Mia</div>
+        </div>
+        <div class="menu-board">
+          <h2 class="menu-title">Today’s Menu</h2>
+          <div class="menu-grid" id="menuGrid"></div>
+        </div>
+        <aside class="mission-panel">
+          <h3>Mission Steps</h3>
+          <ol class="step-list" id="stepList"></ol>
+        </aside>
+      </div>
+
+      <div class="dialogue-area">
+        <div class="dialogue-box">
+          <div class="speaker-tag" id="speakerTag">Clerk Mia</div>
+          <p class="dialogue-text" id="dialogueText"></p>
+        </div>
+        <div class="answer-panel">
+          <div class="prompt-label">Your turn — speak or type</div>
+          <div class="sentence-hint" id="sentenceHint">Try: “I would like a hamburger.”</div>
+          <div class="input-row">
+            <label class="sr-only" for="answerInput">Your answer</label>
+            <input id="answerInput" type="text" autocomplete="off" placeholder="Say or type your answer...">
+            <button class="speak-btn" id="speakBtn" title="Speak your answer" aria-label="Speak your answer">🎙️</button>
+            <button class="game-btn check-btn" id="checkBtn">Check</button>
+          </div>
+          <div class="listening-note" id="listeningNote">Listening… speak now!</div>
+          <div class="feedback" id="feedback"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="complete" class="screen" aria-labelledby="completeTitle">
+      <div class="complete-card">
+        <div class="stars">★ ★ ★</div>
+        <h2 id="completeTitle">Food Ordering Master!</h2>
+        <p>You completed all five restaurant missions. Fantastic English!</p>
+        <div class="complete-badges" id="completeBadges"></div>
+        <button class="game-btn purple" id="playAgainBtn">Play Again ↻</button>
+      </div>
+    </section>
+
+    <div class="overlay" id="badgeOverlay" role="dialog" aria-modal="true" aria-labelledby="badgeTitle">
+      <div class="badge-card">
+        <div class="big-badge" id="bigBadge">🍔</div>
+        <div class="stars">★ ★ ★</div>
+        <h2 id="badgeTitle">Mission Complete!</h2>
+        <p id="badgeMessage">You earned a new badge!</p>
+        <button class="game-btn purple" id="continueBtn">Continue Adventure ▶</button>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    "use strict";
+
+    // Restaurant content. Each mission reuses the same game engine while teaching
+    // a different ordering pattern and vocabulary set.
+    const levels = [
+      {
+        name: "Fast Food Restaurant", place: "Happy Burger", icon: "🍔", clerk: "Clerk Mia", avatar: "👩‍🍳",
+        color: "#ee6a69",
+        menu: [["🍔","hamburger",60],["🍟","fries",35],["🍗","chicken nuggets",55],["🥪","sandwich",50],["🥤","cola",25],["🍊","orange juice",30]],
+        steps: [
+          { label: "Order food", clerk: "Hello! Welcome to Happy Burger! What would you like to eat?", hint: "I would like a hamburger.", expected: "i would like a hamburger", keywords: ["hamburger"] },
+          { label: "Order a drink", clerk: "Great choice! What would you like to drink?", hint: "I would like some orange juice.", expected: "i would like some orange juice", keywords: ["orange", "juice"] },
+          { label: "Confirm order", clerk: "Let me check: one hamburger and some orange juice. Is that correct?", hint: "Yes, that is correct.", expected: "yes that is correct", keywords: ["yes", "correct"] },
+          { label: "Ask the price", clerk: "Perfect! Your order is ready. What do you ask now?", hint: "How much is it?", expected: "how much is it", keywords: ["how", "much"] },
+          { label: "Hear the total", clerk: "That is 90 dollars. Thank you!", hint: "Thank you!", expected: "thank you", keywords: ["thank"] }
+        ]
+      },
+      {
+        name: "Breakfast Shop", place: "Sunny Breakfast", icon: "🍳", clerk: "Clerk Ben", avatar: "👨‍🍳", color: "#f5a84b",
+        menu: [["🍳","fried egg",20],["🥞","pancakes",45],["🥪","egg sandwich",50],["🌭","hot dog",40],["🥛","milk",25],["☕","cocoa",30]],
+        steps: [
+          { label: "Order food", clerk: "Good morning! What would you like to eat?", hint: "I would like an egg sandwich.", expected: "i would like an egg sandwich", keywords: ["egg", "sandwich"] },
+          { label: "Say how many", clerk: "Yummy! How many egg sandwiches do you need?", hint: "I need two egg sandwiches.", expected: "i need two egg sandwiches", keywords: ["two", "egg", "sandwich"] },
+          { label: "Order a drink", clerk: "What would you like to drink?", hint: "I would like some milk.", expected: "i would like some milk", keywords: ["milk"] },
+          { label: "Ask the price", clerk: "Two egg sandwiches and milk. Please ask for the price.", hint: "How much are they?", expected: "how much are they", keywords: ["how", "much"] },
+          { label: "Hear the total", clerk: "They are 125 dollars. Have a sunny day!", hint: "Thank you!", expected: "thank you", keywords: ["thank"] }
+        ]
+      },
+      {
+        name: "Poke Bowl Restaurant", place: "Rainbow Poke", icon: "🥗", clerk: "Clerk Kai", avatar: "🧑‍🍳", color: "#47bd79",
+        menu: [["🐟","salmon bowl",120],["🍗","chicken bowl",100],["🥑","avocado",30],["🌽","corn",20],["🥚","egg",20],["🍵","green tea",25]],
+        steps: [
+          { label: "Order a bowl", clerk: "Aloha! Welcome to Rainbow Poke. What would you like to eat?", hint: "I would like a salmon bowl.", expected: "i would like a salmon bowl", keywords: ["salmon", "bowl"] },
+          { label: "Add a topping", clerk: "Good choice! What topping would you like?", hint: "I would like some avocado.", expected: "i would like some avocado", keywords: ["avocado"] },
+          { label: "Order a drink", clerk: "What would you like to drink?", hint: "I would like some green tea.", expected: "i would like some green tea", keywords: ["green", "tea"] },
+          { label: "Ask the price", clerk: "Your colorful bowl is ready! What do you ask?", hint: "How much is it?", expected: "how much is it", keywords: ["how", "much"] },
+          { label: "Hear the total", clerk: "That is 175 dollars. Enjoy your poke bowl!", hint: "Thank you!", expected: "thank you", keywords: ["thank"] }
+        ]
+      },
+      {
+        name: "Bubble Tea Shop", place: "Boba Galaxy", icon: "🧋", clerk: "Clerk Luna", avatar: "👩‍🚀", color: "#9a6de0",
+        menu: [["🧋","milk tea",55],["🍓","strawberry tea",65],["🥭","mango tea",65],["🍋","lemon tea",50],["⚫","boba",10],["🍮","pudding",15]],
+        steps: [
+          { label: "Order a drink", clerk: "Welcome to Boba Galaxy! What would you like to drink?", hint: "I would like a milk tea.", expected: "i would like a milk tea", keywords: ["milk", "tea"] },
+          { label: "Say how many", clerk: "How many milk teas do you need?", hint: "I need two milk teas.", expected: "i need two milk teas", keywords: ["two", "milk", "tea"] },
+          { label: "Add a topping", clerk: "Would you like a topping?", hint: "I would like some boba.", expected: "i would like some boba", keywords: ["boba"] },
+          { label: "Ask the price", clerk: "Two milk teas with boba are ready. What do you ask?", hint: "How much are they?", expected: "how much are they", keywords: ["how", "much"] },
+          { label: "Hear the total", clerk: "They are 130 dollars. Your drinks are out of this world!", hint: "Thank you!", expected: "thank you", keywords: ["thank"] }
+        ]
+      },
+      {
+        name: "Chinese Bento Shop", place: "Lucky Lunchbox", icon: "🍱", clerk: "Clerk Lin", avatar: "👵", color: "#e85a55",
+        menu: [["🍗","chicken bento",90],["🐷","pork bento",95],["🐟","fish bento",100],["🥬","vegetables",35],["🍚","rice",20],["🥣","soup",25]],
+        steps: [
+          { label: "Order a bento", clerk: "Ni hao! Welcome to Lucky Lunchbox. What would you like to eat?", hint: "I would like a chicken bento.", expected: "i would like a chicken bento", keywords: ["chicken", "bento"] },
+          { label: "Say how many", clerk: "How many chicken bentos do you need?", hint: "I need two chicken bentos.", expected: "i need two chicken bentos", keywords: ["two", "chicken", "bento"] },
+          { label: "Add soup", clerk: "Would you like anything else?", hint: "I would like some soup.", expected: "i would like some soup", keywords: ["soup"] },
+          { label: "Ask the price", clerk: "Two bentos and soup. Please ask for the price.", hint: "How much are they?", expected: "how much are they", keywords: ["how", "much"] },
+          { label: "Finish the quest", clerk: "They are 205 dollars. You are an amazing customer!", hint: "Thank you very much!", expected: "thank you very much", keywords: ["thank"] }
+        ]
+      }
+    ];
+
+    // Game state is intentionally small and can easily be reset for the next class.
+    const state = { unlocked: 0, completed: [], currentLevel: 0, currentStep: 0, attempts: 0 };
+    const $ = (selector) => document.querySelector(selector);
+    const screens = [...document.querySelectorAll(".screen")];
+    let typingTimer = null;
+    let recognition = null;
+    let isListening = false;
+
+    function showScreen(id) {
+      screens.forEach(screen => screen.classList.toggle("active", screen.id === id));
+      $("#hud").hidden = id === "welcome";
+    }
+
+    function typeText(text) {
+      clearInterval(typingTimer);
+      const box = $("#dialogueText");
+      box.textContent = "";
+      let i = 0;
+      typingTimer = setInterval(() => {
+        box.textContent += text[i++] || "";
+        if (i >= text.length) clearInterval(typingTimer);
+      }, 18);
+    }
+
+    function updateHud() {
+      const count = state.completed.length;
+      $("#progressText").textContent = `${count} / ${levels.length}`;
+      $("#progressFill").style.width = `${count / levels.length * 100}%`;
+      $("#hudBadges").innerHTML = levels.map((level, i) =>
+        `<span class="mini-badge ${state.completed.includes(i) ? "earned" : ""}" title="${level.name}">${level.icon}</span>`
+      ).join("");
+    }
+
+    function renderMap() {
+      updateHud();
+      $("#levelPath").innerHTML = levels.map((level, i) => {
+        const locked = i > state.unlocked;
+        const done = state.completed.includes(i);
+        return `<button class="level-card ${locked ? "locked" : ""} ${done ? "completed" : ""}" data-level="${i}" ${locked ? "disabled" : ""} aria-label="Level ${i + 1}: ${level.name}${locked ? ", locked" : ""}">
+          <span class="level-number">${i + 1}</span>
+          <span class="level-emoji">${level.icon}</span>
+          <h3>${level.name}</h3>
+          <p>${level.place}</p>
+          <span class="level-status">${done ? "✓ Badge earned" : locked ? "Locked" : i === state.unlocked ? "Play mission" : "Play again"}</span>
+        </button>`;
+      }).join("");
+      document.querySelectorAll(".level-card:not(.locked)").forEach(card => {
+        card.addEventListener("click", () => startLevel(Number(card.dataset.level)));
+      });
+    }
+
+    function startLevel(index) {
+      state.currentLevel = index;
+      state.currentStep = 0;
+      state.attempts = 0;
+      const level = levels[index];
+      document.documentElement.style.setProperty("--purple", level.color);
+      $("#restaurantSign").textContent = level.place;
+      $("#clerkEmoji").textContent = level.avatar;
+      $("#clerkName").textContent = level.clerk;
+      $("#speakerTag").textContent = level.clerk;
+      $("#menuGrid").innerHTML = level.menu.map(([icon, name, price]) =>
+        `<div class="menu-item"><span class="food-icon">${icon}</span><span><div class="food-name">${name}</div><div class="food-price">$${price}</div></span></div>`
+      ).join("");
+      showScreen("game");
+      renderStep();
+    }
+
+    function renderStep() {
+      const level = levels[state.currentLevel];
+      const step = level.steps[state.currentStep];
+      $("#stepList").innerHTML = level.steps.map((item, i) =>
+        `<li class="${i < state.currentStep ? "done" : i === state.currentStep ? "current" : ""}">${item.label}</li>`
+      ).join("");
+      $("#sentenceHint").textContent = `Try: “${step.hint}”`;
+      $("#answerInput").value = "";
+      $("#feedback").textContent = "";
+      $("#feedback").className = "feedback";
+      state.attempts = 0;
+      typeText(step.clerk);
+      setTimeout(() => $("#answerInput").focus(), 250);
+    }
+
+    function normalize(text) {
+      return text.toLowerCase().replace(/[^a-z0-9\s]/g, "").replace(/\s+/g, " ").trim()
+        .replace(/bentos/g, "bento").replace(/sandwiches/g, "sandwich").replace(/teas/g, "tea");
+    }
+
+    // Levenshtein similarity plus required keywords gives friendly, simple
+    // pronunciation feedback without sending student audio to a paid service.
+    function similarity(a, b) {
+      a = normalize(a); b = normalize(b);
+      if (!a && !b) return 1;
+      const matrix = Array.from({ length: b.length + 1 }, (_, i) => [i]);
+      for (let j = 0; j <= a.length; j++) matrix[0][j] = j;
+      for (let i = 1; i <= b.length; i++) {
+        for (let j = 1; j <= a.length; j++) {
+          matrix[i][j] = b[i - 1] === a[j - 1] ? matrix[i - 1][j - 1] :
+            Math.min(matrix[i - 1][j - 1] + 1, matrix[i][j - 1] + 1, matrix[i - 1][j] + 1);
+        }
+      }
+      return 1 - matrix[b.length][a.length] / Math.max(a.length, b.length, 1);
+    }
+
+    function checkAnswer() {
+      const input = $("#answerInput").value.trim();
+      const step = levels[state.currentLevel].steps[state.currentStep];
+      const clean = normalize(input);
+      const score = similarity(clean, step.expected);
+      const keywordHits = step.keywords.filter(word => clean.includes(normalize(word))).length;
+      const keywordScore = keywordHits / step.keywords.length;
+      const accepted = input && (score >= .62 || (keywordScore === 1 && clean.split(" ").length >= 2));
+      state.attempts++;
+
+      if (accepted) {
+        const percent = Math.round(Math.max(score, .7) * 100);
+        $("#feedback").textContent = `⭐ Great speaking! ${percent}% match — mission step cleared!`;
+        $("#feedback").className = "feedback good";
+        $("#checkBtn").disabled = true;
+        setTimeout(() => {
+          $("#checkBtn").disabled = false;
+          state.currentStep++;
+          if (state.currentStep >= levels[state.currentLevel].steps.length) finishLevel();
+          else renderStep();
+        }, 1150);
+      } else {
+        const missing = step.keywords.filter(word => !clean.includes(normalize(word)));
+        const help = missing.length ? ` Listen for: “${missing.join("” and “")}”.` : " Try the complete sentence.";
+        $("#feedback").textContent = state.attempts >= 2 ? `Almost!${help} You can read the purple hint.` : `Good try! Speak slowly and try again.${help}`;
+        $("#feedback").className = "feedback try";
+      }
+    }
+
+    function finishLevel() {
+      const index = state.currentLevel;
+      const level = levels[index];
+      if (!state.completed.includes(index)) state.completed.push(index);
+      state.completed.sort((a,b) => a-b);
+      state.unlocked = Math.min(Math.max(state.unlocked, index + 1), levels.length - 1);
+      updateHud();
+      $("#bigBadge").textContent = level.icon;
+      $("#badgeTitle").textContent = `${level.name} Complete!`;
+      $("#badgeMessage").innerHTML = `You earned the <strong>${level.place} Badge</strong>!<br>Excellent ordering, price checking, and polite English.`;
+      $("#continueBtn").textContent = state.completed.length === levels.length ? "See My Awards ▶" : "Continue Adventure ▶";
+      $("#badgeOverlay").classList.add("show");
+      makeConfetti();
+    }
+
+    function makeConfetti() {
+      const colors = ["#ffd45c", "#ee6a69", "#47bd79", "#56bce7", "#9a6de0"];
+      for (let i = 0; i < 42; i++) {
+        const bit = document.createElement("span");
+        bit.className = "confetti";
+        bit.style.left = `${Math.random() * 100}vw`;
+        bit.style.background = colors[i % colors.length];
+        bit.style.animationDelay = `${Math.random() * .6}s`;
+        bit.style.transform = `rotate(${Math.random() * 180}deg)`;
+        document.body.appendChild(bit);
+        setTimeout(() => bit.remove(), 3300);
+      }
+    }
+
+    function showComplete() {
+      $("#completeBadges").innerHTML = levels.map((level, i) =>
+        `<div class="final-badge" style="animation-delay:${i * -.25}s" title="${level.place} Badge">${level.icon}</div>`
+      ).join("");
+      showScreen("complete");
+      makeConfetti();
+    }
+
+    function resetGame() {
+      if (!confirm("Restart the whole adventure and clear all badges?")) return;
+      state.unlocked = 0; state.completed = []; state.currentLevel = 0; state.currentStep = 0;
+      document.documentElement.style.setProperty("--purple", "#6757d9");
+      renderMap();
+      showScreen("welcome");
+    }
+
+    // Web Speech API setup. Browsers without recognition keep the text field as
+    // a complete fallback, and the microphone button explains what to do.
+    function setupSpeech() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        $("#speakBtn").textContent = "⌨️";
+        $("#speakBtn").title = "Voice input is not supported. Type your answer.";
+        $("#speakBtn").addEventListener("click", () => {
+          $("#feedback").textContent = "Voice input is unavailable in this browser. Please type your answer.";
+          $("#feedback").className = "feedback try";
+          $("#answerInput").focus();
+        });
+        return;
+      }
+      recognition = new SpeechRecognition();
+      recognition.lang = "en-US";
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+      recognition.onstart = () => {
+        isListening = true;
+        $("#speakBtn").classList.add("listening");
+        $("#listeningNote").classList.add("show");
+      };
+      recognition.onend = () => {
+        isListening = false;
+        $("#speakBtn").classList.remove("listening");
+        $("#listeningNote").classList.remove("show");
+      };
+      recognition.onresult = event => {
+        $("#answerInput").value = event.results[0][0].transcript;
+        checkAnswer();
+      };
+      recognition.onerror = event => {
+        $("#feedback").textContent = event.error === "not-allowed" ? "Microphone permission is off. You can type your answer instead." : "I couldn’t hear that. Please try again or type your answer.";
+        $("#feedback").className = "feedback try";
+      };
+      $("#speakBtn").addEventListener("click", () => {
+        if (isListening) recognition.stop(); else recognition.start();
+      });
+    }
+
+    $("#startBtn").addEventListener("click", () => { renderMap(); showScreen("map"); });
+    $("#checkBtn").addEventListener("click", checkAnswer);
+    $("#answerInput").addEventListener("keydown", event => { if (event.key === "Enter") checkAnswer(); });
+    $("#continueBtn").addEventListener("click", () => {
+      $("#badgeOverlay").classList.remove("show");
+      if (state.completed.length === levels.length) showComplete(); else { renderMap(); showScreen("map"); }
+    });
+    $("#restartBtn").addEventListener("click", resetGame);
+    $("#playAgainBtn").addEventListener("click", resetGame);
+
+    updateHud();
+    setupSpeech();
+  </script>
+</body>
+</html>
